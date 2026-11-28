@@ -8,6 +8,15 @@ memory  backend:  30 allowed,  30 denied (limit 10, 3 instances, 60 requests)
 redis   backend:  10 allowed,  50 denied (limit 10, 3 instances, 60 requests)
 ```
 
+The same through Docker, three instances behind nginx round robin, with a k6 burst of 60 requests from one API key (10 virtual users):
+
+| Backend | Allowed | Denied | p95 latency | k6 threshold |
+|---|---|---|---|---|
+| memory | 30 | 30 | 6.6 ms | `allowed > 10` ✓ (over-admits 3x) |
+| redis | 10 | 50 | 5.0 ms | `allowed <= 10` ✓ |
+
+With Redis stopped mid-run, every request still got `200` (fail-open), `/readyz` returned `503`, and `ratelimit_decisions_total{decision="fail_open"}` counted them.
+
 ## Why
 Every public API needs rate limits: on login and password reset to stop brute force, on AI endpoints to cap spend, on everything else to stop one client starving the rest. The first version people write is an in-memory counter. It works on a laptop and breaks the day you add a second instance, or when two requests race for the last slot. This project shows the failure and the fix, with tests that prove both.
 
